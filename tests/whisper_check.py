@@ -1,4 +1,5 @@
 """Exercise the real stdio catalog, skip gates and shutdown using a temporary relay."""
+from contextlib import closing
 import json
 from pathlib import Path
 import shutil
@@ -19,7 +20,8 @@ def connection_check(root, thread):
     home, project = root / 'codex-home', root / '项目'
     home.mkdir()
     project.mkdir()
-    with sqlite3.connect(home / 'state_5.sqlite') as db:
+    # The transaction context alone leaves a Windows file handle open.
+    with closing(sqlite3.connect(home / 'state_5.sqlite')) as db, db:
         db.execute('CREATE TABLE threads (id TEXT PRIMARY KEY, cwd TEXT)')
         db.execute('INSERT INTO threads VALUES (?,?)', (thread, str(project)))
     user = {'projects': {str(project): {'trust_level': 'trusted'}}}

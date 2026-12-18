@@ -59,7 +59,7 @@ article{padding:32px}footer{height:100px;width:82%;margin:90px auto}button{min-w
 <footer data-composer-surface-variant="default">
 <div id="footer-fade" aria-hidden="true" class="background-uNUrfY fade-AcMqqj absolute pointer-events-none from-surface" style="background-image:linear-gradient(transparent,white)"></div>
 <div id="footer-fill" aria-hidden="true" class="background-uNUrfY surface-nr8PSS absolute pointer-events-none bg-surface" style="background-color:white"></div>
-<div data-composer-body contenteditable="true">合成草稿</div>
+<div data-composer-body contenteditable="true">用于测试光标跟随的合成草稿</div>
 <div data-composer-trailing-controls><button aria-label="发送" data-testid="send-button"><svg width="16" height="16"><path d="M0 0 L16 16"/></svg></button></div></footer></div></div></div></main></div>
 <output id="result">pending</output><script>window.onerror=()=>{document.querySelector('#result').textContent='error'};
 // Headless DOM dumping advances virtual timers while display frames can be suspended.
@@ -185,10 +185,21 @@ window.cancelAnimationFrame=clearTimeout;
  // Exercise the private port with synthetic chat IDs only. No rollout is opened.
  result.textContent='testing context window';
  const currentRow=document.querySelector('aside button'),reply=document.querySelector('article');
+ const meter=()=>document.querySelector('[data-sun-context]'),chip=()=>meter()?.firstChild;
+ const pending=english?'Pending':'等待更新';
+ // An unbound composer shows a placeholder but must never publish a chat ID
+ // or accept a count from the preceding view, even if the epoch was reused.
+ function expectUnbound(reason,previous){
+  const view=port.view();
+  if(view.context||view.contextChat||view.contextPending||
+     port.context('',view.epoch,[1,2])||previous&&port.context(previous.contextChat,previous.epoch,[1,2])||
+     document.querySelectorAll('[data-sun-context]').length!==1||chip()?.innerText.trim()!==pending||
+     !chip().getAttribute('aria-label')?.includes(english?'identify':'识别'))throw Error(reason);
+ }
+ expectUnbound('new chat placeholder');
  document.querySelector('main').dataset.appShellActivePage='true';
  Object.assign(currentRow.dataset,{appActionSidebarThreadActive:'true',appActionSidebarThreadId:'local:a',appActionSidebarThreadHostId:'local'});
  Object.assign(reply.dataset,{responseUpdateThread:'a',responseUpdateTurn:'a1',responseUpdateHost:'local'});
- const meter=()=>document.querySelector('[data-sun-context]'),chip=()=>meter()?.firstChild;
  const selectDisplay=mode=>panel.querySelector('#context-display input[value='+mode+']').click();
  const openRoom=()=>{reopen();panel.querySelector('#tab-room').click()};
  const v=port.view();
@@ -201,6 +212,13 @@ window.cancelAnimationFrame=clearTimeout;
  const kept=['[data-sun-decor]','[data-sun-icon]','[data-sun-fonts]','[data-sun-mini-girl]','[data-sun-context]']
   .map(selector=>document.querySelector(selector));
  if(kept.some(n=>!n))throw Error('missing overlay fixture');
+ function checkCompanion(width,gap){
+  const pet=document.querySelector('[data-sun-mini-girl]'),thread=reply.closest('.thread-scroll-container');
+  if(pet?.getBoundingClientRect().width!==width||getComputedStyle(pet).pointerEvents!=='none'||
+     getComputedStyle(thread,'::after').height!==gap+'px'||
+     document.querySelectorAll('[data-sun-pet-space]').length!==1)throw Error('companion clearance '+width);
+ }
+ checkCompanion(130,100);
  let detached=false;
  const removed=new MutationObserver(records=>{
   if(records.some(r=>[...r.removedNodes].some(n=>kept.includes(n))))detached=true;
@@ -231,6 +249,8 @@ window.cancelAnimationFrame=clearTimeout;
  if(detached)throw Error('overlay remounted the theme');
  chip().focus();
  if(!document.querySelector('[data-sun-context-tip]')?.textContent.includes('67,999'))throw Error('keyboard context');
+ if(document.querySelector('[data-sun-context-tip]').getBoundingClientRect().bottom>kept[3].getBoundingClientRect().top)
+  throw Error('context tooltip covers companion');
  chip().blur();
  openRoom();
  label('#context-title',english?'Context window':'上下文占用');
@@ -248,6 +268,7 @@ window.cancelAnimationFrame=clearTimeout;
  if(getComputedStyle(document.querySelector('.sun-layer')).opacity!=='0.48')throw Error('save opacity');
  if(!chip().innerText.includes(english?'68k left':'剩余 68k')||JSON.parse(localStorage.getItem('sunroom.demo.v1')).contextDisplay!=='detailed')throw Error('detailed context');
  composerBox.style.width='260px';await sleep(750);
+ checkCompanion(105,75);
  if(chip().innerText.trim()!=='32%')throw Error('narrow context '+composerBox.offsetWidth+' '+chip().innerText);
  composerBox.style.width='';
  openRoom();selectDisplay('off');panel.querySelector('#save').click();
@@ -258,12 +279,11 @@ window.cancelAnimationFrame=clearTimeout;
  panel.querySelector('#save').click();
  sunroom.fonts({miniDragon:false,whisperMode:'off'},false,21,null);await sleep(80);
  const a=port.view();
- if(document.querySelector('[data-sun-mini-girl]')||!port.context('a',a.epoch,[5,10])||chip().innerText.trim()!=='50%')throw Error('context requires a pet');
+ if(document.querySelector('[data-sun-mini-girl],[data-sun-pet-space]')||!port.context('a',a.epoch,[5,10])||chip().innerText.trim()!=='50%')throw Error('context requires a pet');
  currentRow.dataset.appActionSidebarThreadId='local:b';await sleep(10);
- if(meter()||port.context('a',a.epoch,[5,10]))throw Error('conflicting sidebar');
+ expectUnbound('conflicting sidebar',a);
  reply.dataset.responseUpdateThread='b';
  const b=port.view();
- const pending=english?'Pending':'待更新';
  if(!b.context||chip().innerText.trim()!==pending||port.context('a',a.epoch,[5,10]))throw Error('old chat reading');
  if(!port.context('b',b.epoch,[3,10])||!port.context('b',b.epoch,null)||chip().innerText.trim()!==pending)throw Error('compaction reset');
  chip().focus();
@@ -284,7 +304,7 @@ window.cancelAnimationFrame=clearTimeout;
  currentRow.dataset.appActionSidebarThreadActive='true';
  pane.dataset.appShellActivePage='true';
  reply.removeAttribute('data-response-update-thread');
- if(port.view().context||meter())throw Error('sidebar alone identified a chat');
+ expectUnbound('sidebar alone identified a chat',b);
  const owner='aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
  currentRow.dataset.appActionSidebarThreadId='local:'+owner;
  const frameOwner=composerBox.parentElement;
@@ -294,14 +314,14 @@ window.cancelAnimationFrame=clearTimeout;
  const duplicateRow=currentRow.cloneNode(true);currentRow.after(duplicateRow);
  if(port.view().contextChat!==owner)throw Error('duplicate sidebar item');
  duplicateRow.dataset.appActionSidebarThreadId='local:b';
- if(port.view().contextChat||meter())throw Error('ambiguous selection');
+ expectUnbound('ambiguous selection',noReply);
  duplicateRow.remove();
  const extraPage=document.createElement('div');
  extraPage.dataset.appShellActivePage='true';document.body.append(extraPage);
  if(port.view().contextChat!==owner||port.view().chat)throw Error('unrelated page interfered');
  extraPage.remove();
  currentRow.dataset.appActionSidebarThreadId='local:b';
- if(port.view().context||meter()||port.context(owner,noReply.epoch,[1,5]))throw Error('composer switch leaked context');
+ expectUnbound('composer switch leaked context',noReply);
  delete frameOwner.dataset.mapComposerConversation;
  const portal=document.createElement('div');
  portal.dataset.aboveComposerPortal='';portal.dataset.aboveComposerConversationId=owner;
@@ -310,7 +330,7 @@ window.cancelAnimationFrame=clearTimeout;
  portal.setAttribute('aria-hidden','true');
  if(port.view().contextChat!==owner)throw Error('composer portal identity');
  currentRow.dataset.appActionSidebarThreadHostId='remote';
- if(port.view().context||meter())throw Error('remote chat accepted');
+ expectUnbound('remote chat accepted',noReply);
  currentRow.dataset.appActionSidebarThreadHostId='local';
  portal.remove();
  currentRow.dataset.appActionSidebarThreadId='local:b';
@@ -373,12 +393,13 @@ window.cancelAnimationFrame=clearTimeout;
  if(getComputedStyle(sidebar).backgroundImage!=='none'||sidebar.hasAttribute('data-sun-sidebar'))throw Error('sidebar kept theme');
  composerBox.dataset.composerSurfaceVariant='default';
  await confirmRegion('sidebar');
- if(!sunroom.state().composerStyled||!document.querySelector('[data-sun-mini-girl]')||meter())throw Error('composer failed to recover independently');
+ if(!sunroom.state().composerStyled||!document.querySelector('[data-sun-mini-girl]'))throw Error('composer failed to recover independently');
+ expectUnbound('mismatched sidebar enabled context');
  sidebar.classList.add('app-shell-left-panel');await sleep(800);
  if(notice()||!sidebar.hasAttribute('data-sun-sidebar')||!meter())throw Error('sidebar did not recover');
  const duplicate=inputBox.cloneNode(false);
  inputBox.after(duplicate);await sleep(100);
- if(sunroom.state().composerStyled)throw Error('ambiguous editors styled');
+ if(sunroom.state().composerStyled||meter()||document.querySelector('[data-sun-pet-space]'))throw Error('ambiguous editors styled');
  duplicate.remove();await sleep(900);
  if(notice()||!sunroom.state().editorReady)throw Error('transient layout change did not recover quietly');
  // Plain hiding and actual navigation must still retire inactive controls.
@@ -480,7 +501,7 @@ window.cancelAnimationFrame=clearTimeout;
  sessionStorage.clear();sunroom.stop();
  if(getComputedStyle(shellFade).backgroundImage==='none'||getComputedStyle(innerFade).backgroundImage==='none')
   throw Error('native title fade was not restored');
- if(document.querySelector('[data-sun-decor],[data-sun-active],[data-sun-mini-girl],[data-sun-context],[data-sun-context-tip]'))throw Error('theme residue');
+ if(document.querySelector('[data-sun-decor],[data-sun-active],[data-sun-mini-girl],[data-sun-pet-space],[data-sun-context],[data-sun-context-tip]'))throw Error('theme residue');
  if(getComputedStyle(footerFade).backgroundImage==='none'||getComputedStyle(footerFill).backgroundColor!=='rgb(255, 255, 255)')
   throw Error('native footer was not restored');
  if(getComputedStyle(footer,'::before').backgroundImage==='none'||getComputedStyle(footer,'::after').backgroundColor!=='rgb(255, 255, 255)')

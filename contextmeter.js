@@ -7,7 +7,7 @@
  const chip=slot.firstChild,[ring,label,percent,counts,left]=chip.children;
  const number=new Intl.NumberFormat('en-US');
  const short=n=>n<1000?String(n):+(n/1000).toFixed(1)+'k';
- let mode='off',language='',box=null,editor=null,epoch=null,value,frame=0;
+ let mode='off',language='',box=null,editor=null,epoch=null,identified=false,value,frame=0;
  const t=(zh,en)=>language==='en'?en:zh;
  function hide(){tip.remove()}
  function show(){
@@ -16,7 +16,7 @@
   const r=chip.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
   const x=Math.max(6,Math.min(innerWidth-w-6,r.left+(r.width-w)/2));
   const pet=document.querySelector('[data-sun-mini-girl]')?.getBoundingClientRect();
-  const clearance=pet&&pet.left<x+w&&pet.right>x?52:0;
+  const clearance=pet&&pet.left<x+w&&pet.right>x?Math.ceil(pet.height):0;
   const above=box.getBoundingClientRect().top-h-8-clearance;
   tip.style.left=Math.round(x)+'px';
   tip.style.top=Math.round(above>=4?above:Math.max(4,r.top-h-7))+'px';
@@ -31,6 +31,7 @@
   const title=t('上下文窗口','Context window');
   const ratio=total?used/total*100:0;
   ring.style.setProperty('--sun-used',ratio+'%');
+  slot.toggleAttribute('data-near-limit',ratio>=90);
   slot.toggleAttribute('data-unmeasured',!total);
   counts.textContent=left.textContent='';
   let details;
@@ -47,13 +48,11 @@
    if(used)counts.textContent=t('最近记录 ','Last count ')+short(used);
    details=[title, ...(used?[t('最近记录 ','Last count ')+number.format(used)+' tokens']:[]),
     t('Codex 未提供窗口上限，无法计算占比。','Codex did not report a window limit for this chat.')];
-  }else if(value==='unavailable'){
-   percent.textContent=t('暂无记录','No data');
-   details=[title,t('暂时读不到这条聊天的本地记录。','Local usage for this chat is unavailable.'),
-    t('晴空之室会自动重试。','Sunroom will retry automatically.')];
   }else{
-   percent.textContent=t('待更新','Pending');
-   details=[title,t('正在等待 Codex 报告本轮用量。','Waiting for Codex to report usage for this turn.')];
+   percent.textContent=t('等待更新','Pending');
+   if(!identified)details=[title,t('正在等待识别当前本地对话。','Waiting to identify the current local chat.')];
+   else if(value==='unavailable')details=[title,t('暂无记录，晴空之室会自动重试。','No local usage record yet. Sunroom will retry automatically.')];
+   else details=[title,t('正在等待 Codex 报告本轮用量。','Waiting for Codex to report usage for this turn.')];
   }
   chip.setAttribute('aria-label',details.join(', '));
   tip.textContent=details.join('\n');
@@ -96,7 +95,7 @@
  const sizes=new ResizeObserver(queue);
  function clear(){
   sizes.disconnect();cancelAnimationFrame(frame);frame=0;
-  box=editor=epoch=null;value=undefined;
+  box=editor=epoch=null;identified=false;value=undefined;
   hide();slot.remove();
  }
  function configure(next,lang){
@@ -105,21 +104,26 @@
   if(mode==='off')clear();
   else if(box){render();queue()}
  }
- function track(owner,input,id){
+ function track(owner,input,id,hasChat){
   if(!owner||mode==='off'){
    if(box)clear();
    return false;
   }
   if(box!==owner||editor!==input||slot.parentNode!==box){
    clear();box=owner;editor=input;
+   // A cloned composer may carry a static copy of the previous chat's badge.
+   for(const copy of box.querySelectorAll(':scope > [data-sun-context]'))copy.remove();
    slot.removeAttribute('data-inline');box.append(slot);
    for(const node of [box,editor,...box.querySelectorAll('[data-composer-leading-controls],[data-composer-trailing-controls]')])sizes.observe(node);
   }
-  if(epoch!==id){epoch=id;value=undefined;render();queue()}
-  return true;
+  // The composer may be reused while the local chat identity comes and goes.
+  if(epoch!==id||identified!==hasChat){
+   epoch=id;identified=hasChat;value=undefined;render();queue();
+  }
+  return identified;
  }
  function receive(id,usage){
-  if(!box||epoch!==id)return false;
+  if(!box||!identified||epoch!==id)return false;
   if(usage!==null&&usage!=='unavailable'&&(!Array.isArray(usage)||usage.length!==2||
      !Number.isSafeInteger(usage[0])||usage[0]<0||usage[1]!==null&&
      (!Number.isSafeInteger(usage[1])||usage[1]<=0||usage[0]>usage[1])))return false;

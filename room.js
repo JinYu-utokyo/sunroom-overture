@@ -142,9 +142,37 @@
  mini.setAttribute('aria-hidden','true');mini.inert=true;mini.dataset.sunMiniGirl='';
  const pet=createMiniPet(mini,options,motion);
  const meter=createContextMeter();
- let refreshChatView=()=>{},contextLayout=false,contextOn=false;
+ let refreshChatView=()=>{},contextVisible=false,contextLayout=false,contextOn=false;
  let miniOn=options.defaults.miniDragon,miniMode=options.defaults.miniDragonPosition;
  let miniPercent=options.defaults.miniDragonPercent,pointerX=null,miniFrame=0;
+ // Reserve space once at the end of the transcript. Never pad individual turns
+ // or move the editor, and leave a reader who scrolled up at the same position.
+ let petScroll=null,petFooter=null,spaceNode=null,spaceHeight=0,pinnedTop=null;
+ const atEnd=el=>el.scrollHeight-el.clientHeight-el.scrollTop<=2;
+ function reservePetSpace(width){
+  const height=Math.max(0,width-30);
+  let target=height?(petFooter||petScroll):null;
+  const scroll=petScroll;
+  if(target&&target===scroll&&scroll.childElementCount===1){
+   const child=scroll.firstElementChild;
+   if(getComputedStyle(child).position==='absolute')target=child;
+  }
+  if(target===spaceNode&&(!target||height===spaceHeight))return;
+  const pinned=scroll&&(atEnd(scroll)||scroll.scrollTop===pinnedTop);
+  pinnedTop=null;
+  if(spaceNode&&spaceNode!==target){
+   spaceNode.removeAttribute('data-sun-pet-space');
+   spaceNode.style.removeProperty('--sun-pet-space');
+  }
+  spaceNode=target;spaceHeight=height;
+  if(target){
+   target.style.setProperty('--sun-pet-space',height+'px');
+   target.setAttribute('data-sun-pet-space',target===petFooter?'before':'after');
+  }
+  if(pinned&&target&&scroll.scrollHeight>scroll.clientHeight){
+   scroll.scrollTop=scroll.scrollHeight-scroll.clientHeight;
+  }
+ }
  function caretX(){
   const selection=document.getSelection();
   if(!editor)return null;
@@ -160,24 +188,30 @@
  }
  function positionMini(){
   miniFrame=0;
+  if(!miniOn||!valid||!compose?.isConnected||contrast.matches)reservePetSpace(0);
   if(!miniOn||!valid||!compose?.isConnected||document.hidden||contrast.matches||fonts.isEditing()){pet.mount(false);mini.remove();return}
   // Keep the current pose and timers while a modal covers the pet.
   mini.style.visibility=document.querySelector('dialog[open],[aria-modal=true]')?'hidden':'';
-  const rect=compose.getBoundingClientRect(),width=rect.width<400?42:52;
-  if(rect.width<100||rect.top<42||rect.top>innerHeight||rect.right<=0||rect.left>=innerWidth){pet.mount(false);mini.remove();return}
+  const rect=compose.getBoundingClientRect(),top=Math.round(rect.top+5);
+  const start=Math.ceil(Math.max(0,rect.left))+3,right=Math.floor(Math.min(innerWidth,rect.right))-3;
+  // Match the larger desk companion, leaving room for the 55% jump above her head.
+  const width=Math.floor(Math.min(rect.width<400?105:130,right-start,(top-6)/1.55));
+  if(rect.width<100||rect.top<42||rect.top>innerHeight||width<24){reservePetSpace(0);pet.mount(false);mini.remove();return}
+  reservePetSpace(width);
   if(!mini.isConnected)document.body.append(mini);
-  const start=rect.left+3,end=rect.right-width-3;
+  const end=right-width;
   let left=start+(end-start)*miniPercent/100;
   if(miniMode==='follow'){
    const x=pointerX??caretX()??(rect.left+rect.width/2);
    left=Math.max(start,Math.min(end,x-width/2));
   }
-  mini.style.width=width+'px';mini.style.left=Math.round(left)+'px';mini.style.top=Math.round(rect.top+5)+'px';
+  mini.style.width=width+'px';mini.style.left=Math.round(left)+'px';mini.style.top=top+'px';
   mini.style.setProperty('--pet-width',width+'px');
   pet.setRoom(left-start>end-left?start-left:end-left);
   pet.mount(true);
  }
  function queueMini(){if(!document.hidden&&(miniOn||mini.isConnected)&&!miniFrame)miniFrame=requestAnimationFrame(positionMini)}
+ const miniSize=new ResizeObserver(queueMini);
  const miniEvents=new AbortController(),miniListen={capture:true,passive:true,signal:miniEvents.signal};
  function trackPointer(e){
   pet.activity(false);
@@ -340,6 +374,20 @@
     !activeEditor.matches('[role=searchbox],[type=search]')&&!activeEditor.closest('[role=search],search');
   // Only attach composer styling and actions to the same surface we accepted for input.
   if(!unique)box=null;
+  // A floating composer sits outside the scroller. For an in-flow footer
+  // place the gap before the controls instead, keeping them on the bottom edge.
+  const footer=box?.closest('[data-thread-scroll-footer]');
+  const pane=box?.closest('[data-app-shell-active-page=true]')||host;
+  const localThread=box&&(thread&&pane?.contains(thread)?thread:
+   [...pane.querySelectorAll('.thread-scroll-container')].find(n=>shown(n)&&inView(n)));
+  const hasTurns=box&&miniOn&&(localThread||pane).querySelector('[data-turn-key],[data-response-update-turn],[data-message-author-role],[data-final-response],[data-user-message-bubble]');
+  const nextScroll=hasTurns?localThread:null;
+  // Remember the bottom before the meter wraps and temporarily raises the editor.
+  if(nextScroll!==petScroll)pinnedTop=nextScroll&&atEnd(nextScroll)?nextScroll.scrollTop:null;
+  petScroll=nextScroll;
+  petFooter=hasTurns&&footer&&footer!==box&&(!petScroll||petScroll.contains(footer))?footer:null;
+  if(petScroll?.contains(box)&&!petFooter)petScroll=null;
+  if(!petScroll&&!petFooter)reservePetSpace(0);
   const sides=host?[...document.querySelectorAll(sidebarRoots)].filter(visibleSidebarNode):[];
   const outerSides=sides.filter(side=>!sides.some(other=>other!==side&&other.contains(side)));
   const side=outerSides.length===1?outerSides[0]:null;
@@ -362,10 +410,17 @@
   fonts?.compatibility(composerMismatch,sideMismatch);
   const layoutChanged=changedPage||host!==main||box!==compose||activeEditor!==editor||valid!==unique;
   if(layoutChanged)clearState();
-  const canMeasure=!!(host&&unique&&!sideMismatch&&contextOn&&ready&&!box.closest(editorSelector));
-  const contextChanged=canMeasure!==contextLayout;
+  // A single safe composer can show a placeholder even before we know its chat.
+  const canShow=!!(host&&unique&&contextOn&&ready&&!box.closest(editorSelector));
+  const canMeasure=canShow&&!sideMismatch;
+  const contextChanged=canShow!==contextVisible||canMeasure!==contextLayout;
+  contextVisible=canShow;
   contextLayout=canMeasure;
-  if(contextChanged&&!contextLayout)meter.clear();
+  if(contextChanged&&!contextVisible)meter.clear();
+  if(box!==compose){
+   miniSize.disconnect();
+   if(box)miniSize.observe(box);
+  }
   selected=selection;compose=box;valid=unique;
   shellPage=page;
   useEditor(valid?activeEditor:null);
@@ -418,7 +473,7 @@
   if(host.hasAttribute('data-sun-pos')||getComputedStyle(host).position==='static')mark(host,'data-sun-pos');
   mark(box,'data-sun-composer');
   mark(box?.closest('[data-thread-scroll-footer]'),'data-sun-composer-footer');
-  if(box&&(inputFeedback||contextLayout)&&(box.hasAttribute('data-sun-composer-pos')||getComputedStyle(box).position==='static'))mark(box,'data-sun-composer-pos');
+  if(box&&(inputFeedback||contextVisible)&&(box.hasAttribute('data-sun-composer-pos')||getComputedStyle(box).position==='static'))mark(box,'data-sun-composer-pos');
   const clean=node=>{for(let p=node?.parentElement;p&&p!==host&&host.contains(p);p=p.parentElement){
     if(!p.closest(protectedArea)&&p.clientWidth>=host.clientWidth*.65&&p.clientHeight>=host.clientHeight*.5)mark(p,'data-sun-clear')
   }};
@@ -446,7 +501,7 @@
   if(active&&!busy&&!whispers.retained())whispers.clear();
   const changed=busy!==active;busy=active;
   if(changed||layoutChanged||contextChanged)refreshChatView();
-  if(contextLayout)meter.queue();
+  if(contextVisible)meter.queue();
   // Stop disappearing is not proof of success. Never infer a celebration.
   if(!valid||!focused||motion.matches||document.hidden||!interaction||stale||(stops.length&&!active))companion.reset(elapsed);
   companion.signal(elapsed,busy);
@@ -559,7 +614,7 @@
   ...(options.sample?{mode:view?.mode,alpha:view?.alpha,following:!!watching,interaction,followPointer}:{}),painted:!!clock,active:!!main,busy,composer:!!compose,css:!!style.sheet,characterMotion,characterReady:!!actor,environmentMotion,windStrength,environmentReady:!!wind,...fonts.state()}),
  fonts(...args){fonts.receive(...args);return this.state()},stop(){
   closePrivateOutput?.();meter.clear();whispers.clear();fonts.stop();icons.stop();actor=null;wind=null;
-  observer.disconnect();watch(null);bind(null);
+  observer.disconnect();miniSize.disconnect();reservePetSpace(0);watch(null);bind(null);
   window.removeEventListener('blur',resume);window.removeEventListener('focus',resume);
   window.navigation?.removeEventListener('currententrychange',navigate);
   document.removeEventListener('visibilitychange',resume);
@@ -646,6 +701,10 @@
    // A row alone may still belong to the previous chat during navigation.
    return body||routeId||selected||pane.hasAttribute('data-app-shell-shared-local-frame')?id:'';
   }
+  function trackMeter(chat){
+   const owner=contextVisible&&!document.hidden&&compose?.isConnected&&editor?.isConnected?compose:null;
+   return meter.track(owner,editor,epoch,!!chat);
+  }
   function view(){
    const pages=document.querySelectorAll(activePage),rows=document.querySelectorAll(activeRow);
    const page=pages.length===1?pages[0]:null;
@@ -671,7 +730,7 @@
     pet.update(samePage?thread:'',!!(samePage&&thread&&(status==='in_progress'||busy&&stopControl?.isConnected)),
                turn,final&&(!status||status==='complete'||status==='completed'));
    }
-   const context=meter.track(contextChat?compose:null,editor,epoch);
+   const context=trackMeter(contextChat);
    return {chat:thread,turn,epoch,contextChat,context,contextPending:context&&meter.pending(),dismissed,hasRetained:!!sharedLine,visible:available(page,last),busy,final}
   }
   let sharedLine=null,dismissed=null,lastDrawn=null;
@@ -733,7 +792,7 @@
    'data-app-shell-active-page','data-app-action-sidebar-thread-active','data-app-action-sidebar-thread-id',
    'data-app-action-sidebar-thread-host-id','data-response-update-thread','data-response-update-turn','data-response-update-host','data-final-response','data-talvt-turn-state',
    'data-map-composer-conversation','data-above-composer-conversation-id']});
-  function moved(){epoch++;meter.clear();sharedLine=null;whispers.clear()}
+  function moved(){epoch++;trackMeter('');sharedLine=null;whispers.clear()}
   window.navigation?.addEventListener('currententrychange',moved);
   document.addEventListener('visibilitychange',moved);
   closePrivateOutput=()=>{closed=true;cancel();guard.disconnect();window.navigation?.removeEventListener('currententrychange',moved);document.removeEventListener('visibilitychange',moved)};

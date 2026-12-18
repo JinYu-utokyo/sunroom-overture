@@ -18,6 +18,10 @@
 
 小龙娘的角色设计来自 **ZipZipPipe**，原角色形象采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)。晴空之室使用 ChatGPT 的图像功能制作了带窗景的插画和小龙娘立绘，两张二创图都采用同一许可。感谢 ZipZipPipe 的创作。
 
-## 首页配图
+## 序曲版首页与动画
+
+本社区版以 [sunmy0619 的晴空之室 v0.2.2](https://github.com/sunmy0619/codex-sunroom-theme/tree/v0.2.2) 为基础，原角色设计为 ZipZipPipe。新制的 `docs/showcase/hero.png`、`four-scenes.png` 和 `room.png` 使用窗边插画、角色动作与改编的动画场景，做了画面取景、时段配色、文字排版及界面合成。上述图片和动画美术改编按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 共享。[动画原图与改动说明](intro/art/README.md)
+
+## 上游项目的首页配图
 
 封面是用 OpenAI 内置 imagegen 为这个项目制作的水粉插画。白昼及星夜预览取自离线合成聊天，画面里的窗景与小龙娘遵循上述 CC BY-NC-SA 4.0 许可。

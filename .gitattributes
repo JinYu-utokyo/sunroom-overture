@@ -1,0 +1,9 @@
+# The installer verifies exact bytes, including the original line endings.
+* -text
+*.webp binary
+*.png binary
+*.ico binary
+*.ttf binary
+*.woff2 binary
+*.gif binary
+*.mp4 binary
