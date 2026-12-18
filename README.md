@@ -2,18 +2,52 @@
   <img src="docs/showcase/hero.png" width="100%" alt="晴空之室 · 序曲  Sunroom Overture，白昼窗边的小龙娘">
 </p>
 
-<p align="center"><strong>给 Windows 版 Codex 加一扇窗，和一只会打盹的小龙娘。</strong></p>
+<p align="center"><strong>给 Windows 版 Codex 添一扇窗，和一只会打盹的小龙娘。</strong></p>
 <p align="center">
-  <a href="#快速开始">安装主题</a>　·　<a href="#试播开场">试播开场</a>　·　<a href="docs/guide.md">使用手册</a>　·　<a href="CHANGELOG.md">更新记录</a>　·　<a href="#维护与署名">署名与许可</a>
+  <a href="https://github.com/JinYu-utokyo/sunroom-overture/archive/refs/heads/main.zip">下载源码</a>　·　<a href="#快速开始">安装主题</a>　·　<a href="docs/examples.md">示范案例</a>　·　<a href="docs/guide.md">使用手册</a>　·　<a href="#维护与署名">署名与许可</a>
 </p>
 
-小龙娘趴在输入框边，跟着光标移动。发出消息，她会跳起来，等回复时打个盹，工作结束再伸个懒腰。
+## 项目介绍
 
-这是基于 [sunmy0619 的晴空之室 v0.2.2](https://github.com/sunmy0619/codex-sunroom-theme/tree/v0.2.2) 的独立社区改编，原角色由 **ZipZipPipe** 设计。项目与 OpenAI 和上游作者均无官方隶属关系。
+**晴空之室 · 序曲（Sunroom Overture）** 是一款 Windows 版 Codex 陪伴主题。早晨打开项目，窗边的小龙娘看着花瓣飘过。写到深夜，窗外会亮起星星。打字时她跟着光标走，发出消息后她会跳起来，等回复时打个盹。
+
+长对话里，输入框旁的圆环会显示还剩多少上下文。查看代码变更时，最后一条回复下方会为小龙娘留出位置。主题和全屏开场可以分开使用，原来的 Codex 入口照常保留。
+
+本项目由 [JinYu-utokyo](https://github.com/JinYu-utokyo) 维护，改编自 [sunmy0619 的晴空之室 v0.2.2](https://github.com/sunmy0619/codex-sunroom-theme/tree/v0.2.2)。原角色设计为 **ZipZipPipe**。这是独立的社区项目。
+
+## 示范案例
+
+### 选一个喜欢的开场
+
+| A · 窗边，白昼 | B · 云海，星夜 |
+| :---: | :---: |
+| ![窗边版动态预览，小龙娘眨眼追随花瓣](docs/showcase/A-day.webp) | ![云海版动态预览，纸飞机飞过夜空，小龙娘挥手](docs/showcase/B-night.webp) |
+| 默认开场 · 目光跟着花瓣移动 | 可选预览 · 从云上探头挥手 |
+
+两段动图均为实际开场的缩小版，每段约 4.4 秒。[直接试播](#试播开场) 无需先安装主题。
+
+### 看一次代码审查
+
+在 Codex 打开这份源码，发送下面的提示词。
+
+> 请只读检查 `contextmeter.js` 和 `room.css`。上下文占用从 89% 变成 90% 时，哪些元素会变色？请列出对应文件和判断条件。
+
+| 等待当前对话的读数 | 已用 89% | 已用 90% |
+| :---: | :---: | :---: |
+| ![显示等待更新](docs/showcase/pending.png) | ![蓝色圆环和百分比](docs/showcase/normal.png) | ![琥珀色圆环和百分比](docs/showcase/limit.png) |
+
+**读数来自当前本地对话。** 提示词用于检查代码，实际用量由 Codex 报告。下图用合成数据演示临界值，剩余 12.8k 指当前上下文窗口的容量。
+
+![白昼主题中 90% 琥珀色读数和小龙娘上方的文件卡片](docs/showcase/usage.png)
+
+<details>
+<summary>展开查看夜间主题与正常用量示例</summary>
 
 ![夜间主题里的小龙娘和上下文条](docs/showcase/room.png)
 
-<sub>使用主题源码在离线测试页面渲染。对话、按钮和用量数字均为演示数据。</sub>
+</details>
+
+<sub>界面截图由主题源码在离线页面渲染，内容均为演示数据。查看 [完整案例与复现步骤](docs/examples.md)。</sub>
 
 ## 输入框边的变化
 

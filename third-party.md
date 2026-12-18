@@ -22,6 +22,8 @@
 
 本社区版以 [sunmy0619 的晴空之室 v0.2.2](https://github.com/sunmy0619/codex-sunroom-theme/tree/v0.2.2) 为基础，原角色设计为 ZipZipPipe。新制的 `docs/showcase/hero.png`、`four-scenes.png` 和 `room.png` 使用窗边插画、角色动作与改编的动画场景，做了画面取景、时段配色、文字排版及界面合成。上述图片和动画美术改编按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 共享。[动画原图与改动说明](intro/art/README.md)
 
+示范页的 `A-day.webp`、`B-night.webp` 是两套入场动画的缩小转码预览。`usage.png`、`pending.png`、`normal.png`、`limit.png` 来自离线主题渲染，使用合成对话与模拟数字。这组展示素材沿用上文的署名与 CC BY-NC-SA 4.0 许可。
+
 ## 上游项目的首页配图
 
 封面是用 OpenAI 内置 imagegen 为这个项目制作的水粉插画。白昼及星夜预览取自离线合成聊天，画面里的窗景与小龙娘遵循上述 CC BY-NC-SA 4.0 许可。
